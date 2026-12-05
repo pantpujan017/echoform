@@ -1,3 +1,7 @@
 @echo off
 cd /d "%~dp0"
-start "" pythonw.exe "%~dp0companion.py"
+if exist "..\.venv\Scripts\pythonw.exe" (
+    start "" "..\.venv\Scripts\pythonw.exe" "%~dp0companion.py"
+) else (
+    start "" pythonw.exe "%~dp0companion.py"
+)

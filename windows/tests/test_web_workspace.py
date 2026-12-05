@@ -59,7 +59,20 @@ class WebWorkspaceTest(unittest.TestCase):
                     c.wx.CallLater(300,check_chat)
                 except Exception as e:finish(e)
             def check_chat():
-                try:self.assertEqual(len(f.chats.list()),2)
+                try:
+                    self.assertEqual(len(f.chats.list()),2)
+                    selected=f.chat
+                    from main_window import CLASSIC_VIEW_ID, WEB_VIEW_ID
+                    import ctypes
+                    from ctypes import wintypes
+                    send=ctypes.windll.user32.SendMessageW
+                    send.argtypes=[wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM]
+                    send(f.GetHandle(),0x0111,CLASSIC_VIEW_ID,0)
+                    self.assertTrue(f.web_view.native.IsShown())
+                    self.assertFalse(f.web_view.panel.IsShown())
+                    send(f.GetHandle(),0x0111,WEB_VIEW_ID,0)
+                    self.assertTrue(f.view.ready and f.web_view.panel.IsShown())
+                    self.assertEqual(f.chat,selected)
                 except Exception as e:finish(e);return
                 finish()
             def finish(error=None):

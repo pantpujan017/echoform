@@ -20,6 +20,9 @@ from voice_actions import VoiceActions
 from workspace_view import build_workspace
 
 
+WEB_VIEW_ID=19251
+CLASSIC_VIEW_ID=19252
+
 class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
     def __init__(self,register_shortcut=True,history_path=None):
         super().__init__(None,title="Echoform · Screen companion",size=(610,550))
@@ -54,10 +57,13 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
         self.audio.SetValue(self.config.Read("speechMode","voice")!="off")
         from web_workspace import NativeView
         self.view=NativeView(self)
-        if os.getenv("ECHOFORM_UI")=="web":
-            from web_workspace import WebView
-            try:self.view=WebView(self)
-            except (ImportError,RuntimeError) as error:self.tell(str(error)+" Using the native view.")
+        self.web_view=None
+        menu=self.GetMenuBar().GetMenu(self.GetMenuBar().FindMenu("View"))
+        menu.AppendSeparator()
+        for key,label in ((WEB_VIEW_ID,"Modern workspace"),(CLASSIC_VIEW_ID,"Classic workspace")):
+            menu.Append(key,label)
+            self.Bind(wx.EVT_MENU,lambda e:self.select_interface(e.GetId()==WEB_VIEW_ID),id=key)
+        if os.getenv("ECHOFORM_UI")=="web":self.select_interface(True)
         self.apply_theme()
         self.Bind(wx.EVT_SYS_COLOUR_CHANGED,self.apply_theme)
         display=wx.Display.GetFromWindow(self)
@@ -74,6 +80,16 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
         if register_shortcut and not self.shortcut:
             self.tell("Ctrl+Alt+F8 is already used by another app. You can still use Capture window.")
         self.Bind(wx.EVT_CLOSE,self.close)
+
+    def select_interface(self,modern):
+        from web_workspace import WebView
+        if modern and self.web_view is None:
+            try:self.web_view=WebView(self)
+            except (ImportError,RuntimeError) as error:
+                self.tell(str(error)+" Using the classic workspace.")
+                return
+            self.view=self.web_view
+        if self.web_view:self.web_view.select(modern)
 
     def open_page(self,index):
         self.view.focus(min(index,1),["message","controls","caption"][index])
@@ -147,7 +163,7 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
     def prepare(self):
         if not self.config.HasEntry("speechMode"):
             from web_workspace import WebView
-            if isinstance(self.view,WebView):
+            if isinstance(self.view,WebView) and self.view.requested:
                 if self.view.ready:self.view.settings(first=True)
                 else:
                     self.pending_prepare=True

@@ -59,6 +59,8 @@ class WebView(NativeView):
         self.f=frame
         self.cache={}
         self.ready=False
+        self.requested=True
+        self.connected=False
         self.first=False
         self.stamp=None
         self.picture=None
@@ -77,6 +79,17 @@ class WebView(NativeView):
         box=wx.BoxSizer(wx.VERTICAL);box.Add(self.browser,1,wx.EXPAND);self.panel.SetSizer(box)
         layout=wx.BoxSizer(wx.VERTICAL);layout.Add(self.native,1,wx.EXPAND);layout.Add(self.panel,1,wx.EXPAND)
         self.panel.Hide();frame.SetSizer(layout);frame.Layout()
+
+    def select(self,modern):
+        self.requested=modern
+        self.ready=modern and self.connected
+        self.panel.Show(self.ready)
+        self.native.Show(not self.ready)
+        self.f.Layout()
+        if self.ready:
+            self.sync()
+            self.browser.SetFocus()
+        else:self.f.capture_button.SetFocus()
 
     def loaded(self,event):
         if event.GetURL()==PAGE and not self.ready:
@@ -139,13 +152,15 @@ class WebView(NativeView):
         data=decode(event.GetString())
         if not data:
             logging.warning("Ignored invalid Echoform view message");return
+        if not self.ready and data["type"]!="ready":return
         self.dispatch(data)
         self.sync()
 
     def dispatch(self,d):
         f=self.f;k=d["type"]
         if k=="ready":
-            self.ready=True;self.native.Hide();self.panel.Show();f.Layout();self.browser.SetFocus()
+            self.connected=True
+            self.select(self.requested)
             self.sync()
             if getattr(f,"pending_prepare",False):f.pending_prepare=False;f.prepare()
         elif k=="draft":
