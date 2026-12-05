@@ -84,7 +84,7 @@ def build_workspace(frame):
     tools=wx.WrapSizer()
     frame.error_button=button(guidance,"Explain an &error",lambda event:frame.ask(event,task="error"))
     frame.change_button=button(guidance,"What &changed?",lambda event:frame.ask(event,task="changes"))
-    frame.change_button.SetToolTip("Compare the latest two captures of the same window.")
+    frame.change_button.SetToolTip("Compare the current screen with the previous capture of the same window.")
     for item in (frame.error_button,frame.change_button):tools.Add(item,0,wx.RIGHT|wx.BOTTOM,7)
     body.Add(tools,0,wx.EXPAND)
 

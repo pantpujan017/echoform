@@ -62,7 +62,7 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
         self.command_button.Enable(not self.running)
         self.language_choice.Enable(not listening)
         self.model_choice.Enable(not listening)
-        self.change_button.Enable(captured and self.previous_image is not None and not listening and not self.running)
+        self.change_button.Enable(captured and not listening and not self.running)
         self.error_button.Enable(captured and not listening and not self.running)
         self.find.Enable(captured)
         self.mic_button.Enable(not self.running)

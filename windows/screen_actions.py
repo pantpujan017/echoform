@@ -55,6 +55,7 @@ class ScreenActions:
         self.previous_image=None
         self.version += 1
         self.snapshot = None
+        self.target = None
         self.update_preview()
         self.controls.Clear()
         self.source.SetLabel("No window captured")
@@ -66,13 +67,36 @@ class ScreenActions:
         self.previous_image=prior[3] if prior else None
         self.update_preview()
         self.find.Clear()
-        title,box,items,image = self.snapshot
+        title,box,items,image,_ = self.snapshot
         self.source.SetLabel("Captured window: "+title)
         self.controls.Set([name+" · "+role for name,role,_ in items])
         if items: self.controls.SetSelection(0)
         self.Show(); self.Restore(); self.Raise()
         self.tell(f"{title}. {len(items)} accessible controls. Choose a control or ask about the screen.")
         self.question.SetFocus()
+
+    def refresh_capture(self):
+        """Recapture the target window so a question uses the current screen."""
+        target=getattr(self,"target",None)
+        if not target or not user32.IsWindow(target):
+            self.tell("The captured window is no longer available. Capture it again.")
+            return False
+        self.SetStatusText("Capturing the latest view...")
+        try:
+            snapshot=inspect_window(target)
+        except Exception as e:
+            self.tell("Capture unavailable. "+str(e))
+            return False
+        if self.snapshot:
+            self.previous_image=self.snapshot[3]
+        self.version+=1
+        self.snapshot=snapshot
+        title,_,items,_,_=snapshot
+        self.source.SetLabel("Captured window: "+title)
+        self.controls.Set([name+" · "+role for name,role,_ in items])
+        if items:self.controls.SetSelection(0)
+        self.update_preview()
+        return True
 
     def location(self,rect):
         l,t,r,b = self.snapshot[1]
@@ -85,7 +109,7 @@ class ScreenActions:
         if not self.snapshot or index<0:
             self.tell("Select a captured control first.")
             return
-        _,box,items,original = self.snapshot
+        _,box,items,original,_ = self.snapshot
         name,role,target = items[index]
         image = original.copy()
         image.thumbnail((max(200,wx.GetDisplaySize().width-120),max(120,wx.GetDisplaySize().height-220)))
@@ -109,12 +133,12 @@ class ScreenActions:
         try:dialog.ShowModal()
         finally:dialog.Destroy()
 
-    def highlight(self,event):
+    def highlight(self,event,speak=True,duration=2200):
         index = self.controls.GetSelection()
         if not self.snapshot or index<0:
             self.tell("Select a captured control first.");return
         name,role,(l,t,r,b) = self.snapshot[2][index]
-        self.Iconize(True)
+        if self.IsIconized(): self.Restore()
         try: user32.SetForegroundWindow(self.target)
         except OSError: pass
         deadline = time.monotonic()+12
@@ -140,6 +164,6 @@ class ScreenActions:
             for x,y,w,h in [(l,t,r-l,4),(l,b-4,r-l,4),(l,t,4,b-t),(r-4,t,4,b-t)]:
                 edge=wx.Frame(None,style=wx.FRAME_NO_TASKBAR|wx.STAY_ON_TOP|wx.BORDER_NONE)
                 edge.SetBackgroundColour("#ffab00");edge.SetSize(x,y,w,h);edge.ShowWithoutActivating();edges.append(edge)
-            wx.CallLater(2200,lambda:[edge.Destroy() for edge in edges])
-            if self.audio.GetValue(): self.voice.Speak(name+" highlighted.",3)
+            wx.CallLater(duration,lambda:[edge.Destroy() for edge in edges])
+            if speak and self.audio.GetValue(): self.voice.Speak(name+" highlighted.",3)
         wx.CallLater(250,outline)
