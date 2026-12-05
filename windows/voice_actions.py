@@ -21,7 +21,7 @@ class VoiceActions:
         command=" ".join(re.findall(r"[a-z]+",text.casefold()))
         self.refresh_actions()
         if command in ("help","show help","command help"):
-            self.tell("Say new chat, chat history, summarize chat, explain error, what changed, show snapshot, capture window, show guidance, show controls, next control, previous control, preview highlight, describe screen, dictate question, ask question, or read again.")
+            self.tell("Say new chat, chat history, summarize chat, explain error, what changed, show snapshot, capture window, show Ask, show Window, next control, previous control, preview highlight, highlight a control, describe screen, dictate question, ask question, or read again.")
         elif command=="new chat":self.new_chat(None)
         elif command=="chat history":self.focus_chats(None)
         elif command=="summarize chat":
@@ -31,12 +31,15 @@ class VoiceActions:
         elif command=="what changed":self.ask(None,task="changes")
         elif command=="show snapshot":self.open_page(2)
         elif command=="capture window":self.delayed_capture(None)
-        elif command in ("show guidance","show controls"):self.open_page(int(command=="show controls"))
+        elif command in ("show guidance","show ask","show controls","show window"):self.open_page(int(command in ("show controls","show window")))
         elif command=="read again":self.read_answer()
         elif command=="dictate question":self.dictate(None)
         elif command=="describe screen":self.ask(None,scan=True)
         elif command=="ask question" and self.question.GetValue().strip():self.ask(None)
         elif command=="preview highlight":self.preview_target(None)
+        elif command.startswith(("find ","where ","locate ","highlight ")):
+            self.question.SetValue(text)
+            self.ask(None)
         elif command in ("next control","previous control") and self.controls.GetCount():
             index=max(0,min(self.controls.GetCount()-1,self.controls.GetSelection()+(1 if command=="next control" else -1)))
             self.controls.SetSelection(index)

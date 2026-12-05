@@ -1,5 +1,6 @@
 __pycache__/
 *.py[cod]
+.DS_Store
 .venv/
 .env*
 *.zip
@@ -15,6 +16,9 @@ windows/packages/
 windows/runtime/
 windows/models/
 windows/speech/
+mac/runtime/
+mac/models/
+mac/speech/
 .gradle/
 .kotlin/
 build/

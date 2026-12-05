@@ -8,6 +8,7 @@ def is_high_contrast():
     class HC(ctypes.Structure):
         _fields_=[("size",wintypes.UINT),("flags",wintypes.DWORD),("scheme",wintypes.LPWSTR)]
     hc=HC()
+    hc.size=ctypes.sizeof(hc)
     ctypes.windll.user32.SystemParametersInfoW(0x42,ctypes.sizeof(hc),ctypes.byref(hc),0)
     return bool(hc.flags & 1)
 

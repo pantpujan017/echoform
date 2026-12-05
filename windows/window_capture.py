@@ -35,6 +35,32 @@ def capture_pixels(hwnd, width, height):
         gdi.DeleteDC(dc)
 
 
+GEOMETRY_TYPES = {
+    50000,  # button
+    50002,  # check box
+    50003,  # combo box
+    50004,  # edit
+    50005,  # hyperlink
+    50006,  # image
+    50007,  # list item
+    50011,  # menu item
+    50013,  # radio button
+    50014,  # scroll bar
+    50015,  # slider
+    50016,  # spinner
+    50019,  # tab item
+    50025,  # custom
+    50027,  # thumb
+    50029,  # data item
+    50031,  # split button
+}
+
+NAMED_CONTAINER_TYPES = {
+    50026,  # group
+    50033,  # pane
+}
+
+
 def inspect_window(hwnd):
     rect = wintypes.RECT()
     if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
@@ -46,7 +72,7 @@ def inspect_window(hwnd):
     root = automation.ElementFromHandle(hwnd)
     title = root.CurrentName or "Application"
     nodes = root.FindAll(4, automation.CreateTrueCondition())
-    controls, masks = [], []
+    controls, geometry, masks = [], [], []
     if nodes.Length > 3500:
         raise ValueError("This window is too complex to inspect safely.")
     for index in range(nodes.Length):
@@ -57,16 +83,24 @@ def inspect_window(hwnd):
         coords = (max(r.left,box[0]), max(r.top,box[1]), min(r.right,box[2]), min(r.bottom,box[3]))
         if coords[2] <= coords[0] or coords[3] <= coords[1]:
             continue
-        if node.CurrentIsPassword or node.CurrentControlType == 50004:
+        control_type = node.CurrentControlType
+        password = node.CurrentIsPassword
+        if password or control_type == 50004:
             masks.append(coords)
-        if node.CurrentIsPassword or not node.CurrentIsControlElement:
+        role = node.CurrentLocalizedControlType or "control"
+        name = node.CurrentName or ""
+        named_container = control_type in NAMED_CONTAINER_TYPES and bool(name)
+        if not password and (control_type in GEOMETRY_TYPES or named_container) and len(geometry) < 800:
+            # Keep the real name. Unnamed controls are what let visual
+            # estimates snap to icons the Accessibility tree does not label.
+            geometry.append((role, name, coords))
+        if password or not node.CurrentIsControlElement:
             continue
-        role = node.CurrentLocalizedControlType
         if role in ("pane", "window", "group", "text", "document"): continue
-        name = node.CurrentName or "Unlabeled " + role
-        if len(controls)<150: controls.append((name,role,coords))
+        label = name or "Unlabeled " + role
+        if len(controls)<150: controls.append((label,role,coords))
     image = capture_pixels(hwnd,box[2]-box[0],box[3]-box[1])
     draw = ImageDraw.Draw(image)
     for l,t,r,b in masks: draw.rectangle((l-box[0],t-box[1],r-box[0],b-box[1]),fill="black")
     image.thumbnail((1400,1000))
-    return title,box,controls,image
+    return title,box,controls,image,geometry
