@@ -12,6 +12,14 @@
   <a href="#how-it-works"><img src="docs/media/nav-internals.png" width="20" height="20" alt=""> How it works</a>
 </p>
 
+## Try the redesigned Windows workspace
+
+![Echoform web workspace in dark mode. Chat history is on the left, a question about Save is in the center, and the captured controls and preview are on the right.](docs/media/echoform-web-dark.png)
+
+The screenshot uses the offline demo data. To use the new view with your own chats and captured windows, close Echoform and open **windows/Start Echoform Web.cmd**. The regular launcher opens the native view by default. You can also select the interface with `ECHOFORM_UI=web` or `ECHOFORM_UI=native` before launch. The Windows web view requires the Edge WebView2 runtime and wxPython with Edge support.
+
+On a wide screen, the conversation and captured window sit side by side. On a smaller screen, use **Ask** and **Window** to switch between them. Settings includes text size and the three speech modes. For a design preview without capture or a model, open `desktop/ui/index.html?demo=1` in a browser and choose a demo state. Narrator and NVDA listening checks are pending.
+
 ## A checkout in four steps
 
 ![Four-step Echoform demo. The user captures a checkout, asks about a missing delivery option, finds the Delivery options button, and opens its highlighted preview.](docs/media/checkout-demo.gif)

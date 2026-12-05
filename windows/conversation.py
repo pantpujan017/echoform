@@ -291,6 +291,7 @@ class ConversationActions:
             self.tell("Answer copied.")
 
     def focus_chats(self,event):
+        if self.view.ready:self.view.emit("history");return
         if self.GetSize().width<self.FromDIP(700):
             with wx.Dialog(self,title="Chat history") as d:
                 s=wx.BoxSizer(wx.VERTICAL);rows=self.chats.list()

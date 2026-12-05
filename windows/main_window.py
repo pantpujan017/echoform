@@ -5,7 +5,7 @@ import ctypes
 import threading
 import time
 from announce import Announcer
-from settings_dialog import first_run, settings
+from settings_dialog import first_run
 from sounds import play
 from pathlib import Path
 
@@ -52,6 +52,12 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
         self.announcer=Announcer(self)
         build_workspace(self)
         self.audio.SetValue(self.config.Read("speechMode","voice")!="off")
+        from web_workspace import NativeView
+        self.view=NativeView(self)
+        if os.getenv("ECHOFORM_UI")=="web":
+            from web_workspace import WebView
+            try:self.view=WebView(self)
+            except (ImportError,RuntimeError) as error:self.tell(str(error)+" Using the native view.")
         self.apply_theme()
         self.Bind(wx.EVT_SYS_COLOUR_CHANGED,self.apply_theme)
         display=wx.Display.GetFromWindow(self)
@@ -70,11 +76,10 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
         self.Bind(wx.EVT_CLOSE,self.close)
 
     def open_page(self,index):
-        self.tabs.SetSelection(min(index,1))
-        (self.question if index==0 else self.position if index==2 else self.controls).SetFocus()
+        self.view.focus(min(index,1),["message","controls","caption"][index])
 
     def find_control(self):
-        self.open_page(1);self.find.SetFocus()
+        self.view.focus(1,"filter")
 
     def refresh_actions(self):
         captured=bool(self.snapshot)
@@ -137,10 +142,23 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
         if event:event.Skip()
 
     def settings(self):
-        settings(self)
+        self.view.open_settings()
 
     def prepare(self):
-        if not self.config.HasEntry("speechMode"):first_run(self)
+        if not self.config.HasEntry("speechMode"):
+            from web_workspace import WebView
+            if isinstance(self.view,WebView):
+                if self.view.ready:self.view.settings(first=True)
+                else:
+                    self.pending_prepare=True
+                    def fallback():
+                        if self and self.pending_prepare:
+                            self.pending_prepare=False
+                            first_run(self)
+                            self.prepare()
+                    wx.CallLater(8000,fallback)
+                return
+            first_run(self)
         self.tell("Getting the local AI ready. This can take up to a minute the first time.")
         runtime=self.vision
         def warm():
@@ -170,6 +188,7 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
         else:e.Skip()
 
     def on_tick(self,e):
+        self.view.sync()
         if self.running:
             self.gauge.Pulse()
             elapsed=int(time.monotonic()-self.started)

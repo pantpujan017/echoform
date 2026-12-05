@@ -1,4 +1,4 @@
-﻿import ctypes
+import ctypes
 import time
 import wx
 from comtypes import IUnknown
@@ -33,6 +33,7 @@ class Announcer:
             f.voice.Rate=f.config.ReadInt("rate",0)
             f.voice.Speak(text,3)
         elif mode=="reader":
+            if getattr(getattr(f,"view",None),"ready",False):return
             try:
                 if self.reader is None:
                     from accessible_output2.outputs.auto import Auto
