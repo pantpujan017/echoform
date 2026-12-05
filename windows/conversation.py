@@ -41,7 +41,7 @@ class ConversationActions:
             self.cancel_listener()
             self.stop_playback()
             self.last_recording=None
-            self.voice.Speak("",3)
+            self.announcer.stop()
             self.version+=1
             self.last_guidance=""
             self.chat=chat
@@ -92,6 +92,11 @@ class ConversationActions:
                     return
         if self.running: self.tell("A local answer is already being generated.");return
         self.running=True
+        import time
+        self.started=time.monotonic()
+        self.job+=1
+        job=self.job
+        runtime=self.vision
         ticket=self.version
         origin=self.chat
         history=self.chats.transcript(origin)
@@ -110,17 +115,17 @@ class ConversationActions:
             before.thumbnail((760,760));after.thumbnail((760,760))
             image=Image.new("RGB",(before.width+after.width+12,max(before.height,after.height)),"white")
             image.paste(before,(0,0));image.paste(after,(before.width+12,0))
-        self.tell("Comparing the two captures locally." if task=="changes" else "Analyzing the captured window on this computer.")
+        self.tell("Comparing the two captures locally." if task=="changes" else "Thinking on this PC...")
         def work():
             try:
-                context=context_for(history,self.vision) if history else ""
+                context=context_for(history,runtime) if history else ""
                 prompt=("Previous conversation:\n"+context+"\n\nCurrent request:\n" if context else "")+q
-                answer=self.vision.ask(image,prompt)
-            except Exception as e: answer="Visual answer unavailable. "+str(e)
+                answer=runtime.ask(image,prompt)
+            except Exception: answer="Error: I could not get an answer. Check the local AI files or restart Echoform."
             wx.CallAfter(done,answer)
         def done(answer):
+            if not self or self.job!=job:return
             self.running=False
-            if not self:return
             self.refresh_actions()
             current=self.chat==origin and self.version==ticket
             if scan:
@@ -142,7 +147,7 @@ class ConversationActions:
                     if self.controls.GetCount() and self.controls.GetSelection()<0:self.controls.SetSelection(0)
                     answer=summary
                 except (ValueError,TypeError,KeyError):
-                    if not answer.startswith("Visual answer unavailable"):answer="Could not reliably locate visual controls. Try asking a specific question."
+                    if not answer.startswith("Error:"):answer="Could not reliably locate visual controls. Try asking a specific question."
             self.chats.add(origin,"Echoform",answer)
             if self.chat==origin:
                 self.render_chat()

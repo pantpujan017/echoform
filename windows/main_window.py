@@ -1,6 +1,12 @@
 """Application state and lifecycle of the Echoform main window."""
 
 import os
+import ctypes
+import threading
+import time
+from announce import Announcer
+from settings_dialog import first_run, settings
+from sounds import play
 from pathlib import Path
 
 import comtypes.client as com
@@ -36,10 +42,18 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
         self.speech_model=self.config.Read("speechModel","small")
         if self.speech_model not in ("base","small"):self.speech_model="small"
         self.command_mode=False
-        self.microphone = "default"
+        self.microphone = self.config.Read("microphone","default")
+        self.job=0
+        self.started=0
+        self.waiting=0
         self.vision = Vision()
         self.voice = com.CreateObject("SAPI.SpVoice",dynamic=True)
+        self.announcer=Announcer(self)
         build_workspace(self)
+        self.audio.SetValue(self.config.Read("speechMode","voice")!="off")
+        self.timer=wx.Timer(self); self.Bind(wx.EVT_TIMER,self.on_tick,self.timer);self.timer.Start(500)
+        self.Bind(wx.EVT_CHAR_HOOK,self.key_hook)
+        if register_shortcut:wx.CallAfter(self.prepare)
         self.Bind(wx.EVT_HOTKEY,self.capture,id=201)
         self.shortcut = register_shortcut and self.RegisterHotKey(201,wx.MOD_CONTROL|wx.MOD_ALT,wx.WXK_F8)
         if register_shortcut and not self.shortcut:
@@ -67,6 +81,9 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
         selected=captured and 0<=i<len(self.snapshot[2])
         self.position.SetLabel(self.snapshot[2][i][0]+". "+self.location(self.snapshot[2][i][2]) if selected else "Choose a control to see its position.")
         self.live_button.Enable(bool(selected))
+        enabled=ctypes.c_int(1)
+        ctypes.windll.user32.SystemParametersInfoW(0x1042,0,ctypes.byref(enabled),0)
+        self.gauge.Show(bool(self.running and enabled.value))
         self.update_preview()
         for w in (self.copy_button,self.replay):w.Show(bool(self.chats.transcript(self.chat)))
         self.output.GetParent().Layout()
@@ -74,13 +91,54 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
     def tell(self,text):
         self.refresh_actions()
         self.last_guidance=text
-        self.status.SetLabel(text)
-        if self.audio.GetValue():self.voice.Speak(text,3)
+        self.announcer.announce(text,"error" if text.startswith("Error:") else "info")
 
     def SetStatusText(self,text):
-        self.status.SetLabel(text)
+        self.announcer.announce(text)
+
+    def settings(self):
+        settings(self)
+
+    def prepare(self):
+        if not self.config.HasEntry("speechMode"):first_run(self)
+        self.tell("Getting the local AI ready. This can take up to a minute the first time.")
+        runtime=self.vision
+        def warm():
+            try:
+                runtime.ready()
+                msg="Ready."
+            except Exception:msg="Error: The local AI could not start. Check the model files in the README under Run the Windows app."
+            wx.CallAfter(lambda:self.tell(msg) if self and not self.running and runtime is self.vision else None)
+        threading.Thread(target=warm,daemon=True).start()
+
+    def stop_work(self):
+        self.waiting=0
+        if self.running:
+            self.job+=1;self.version+=1;self.running=False
+            self.vision.close()
+            self.vision=Vision()
+        self.stop_audio(None)
+        self.tell("Stopped.")
+
+    def key_hook(self,e):
+        if e.GetKeyCode()==wx.WXK_ESCAPE and not isinstance(wx.GetActiveWindow(),wx.Dialog):
+            self.stop_work()
+        else:e.Skip()
+
+    def on_tick(self,e):
+        if self.running:
+            self.gauge.Pulse()
+            elapsed=int(time.monotonic()-self.started)
+            if elapsed>=20 and (elapsed-20)%15==0:self.announcer.announce(f"Still working. {elapsed} seconds.")
+        if self.waiting:
+            left=max(0,int(self.waiting-time.monotonic()+0.99))
+            if left==0:
+                self.waiting=0;self.capture(None)
+            elif left!=self.last_tick:
+                self.last_tick=left;play("tick",self.config.ReadBool("sounds",True));self.tell(f"Switch to your window. Capturing in {left}.")
 
     def close(self,event):
+        self.timer.Stop()
         self.stop_playback()
         self.cancel_listener()
         self.version+=1

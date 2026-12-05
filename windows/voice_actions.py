@@ -14,15 +14,7 @@ ROOT = Path(__file__).resolve().parent
 
 class VoiceActions:
     def choose_language(self,event):
-        self.open_page(0)
-        self.language_choice.SetFocus()
-
-    def recorder_settings(self,event):
-        self.speech_language=self.languages[self.language_choice.GetStringSelection()]
-        self.speech_model=["small","base"][self.model_choice.GetSelection()]
-        self.config.Write("speechLanguage",self.speech_language)
-        self.config.Write("speechModel",self.speech_model)
-        self.config.Flush()
+        self.settings()
 
     def run_command(self,text):
         import re
@@ -40,7 +32,7 @@ class VoiceActions:
         elif command=="show snapshot":self.open_page(2)
         elif command=="capture window":self.delayed_capture(None)
         elif command in ("show guidance","show controls"):self.open_page(int(command=="show controls"))
-        elif command=="read again":self.voice.Speak(self.last_guidance or self.output.GetValue(),3)
+        elif command=="read again":self.read_answer()
         elif command=="dictate question":self.dictate(None)
         elif command=="describe screen":self.ask(None,scan=True)
         elif command=="ask question" and self.question.GetValue().strip():self.ask(None)
@@ -75,7 +67,7 @@ class VoiceActions:
             self.tell("Dictate a question first to hear the recording.")
             return
         self.stop_playback()
-        self.voice.Speak("",3)
+        self.announcer.stop()
         player=subprocess.Popen([sys.executable,"-c","import sys,winsound;winsound.PlaySound(sys.stdin.buffer.read(),winsound.SND_MEMORY)"],
                                 stdin=subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
         self.playback=player
@@ -91,7 +83,7 @@ class VoiceActions:
         self.stop_playback()
         listening=self.listener is not None
         self.cancel_listener()
-        self.voice.Speak("",3)
+        self.announcer.stop()
         if listening:
             self.SetStatusText("Dictation canceled.")
             self.refresh_actions()
@@ -104,11 +96,11 @@ class VoiceActions:
         if self.running:return
         self.command_mode=command
         if not command:self.tabs.SetSelection(0)
-        self.voice.Speak("",3)
+        self.announcer.stop()
         try:
             self.stop_playback()
             self.last_recording=None
-            proc=subprocess.Popen([sys.executable,str(ROOT/"speech_input.py"),self.speech_language,self.microphone,self.speech_model,"command" if command else "question"],
+            proc=subprocess.Popen([sys.executable,str(ROOT/"speech_input.py"),self.speech_language,self.microphone,self.speech_model,"command" if command else "question",str(int(self.config.ReadBool("sounds",True)))],
                 stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding="utf-8",errors="replace",
                 creationflags=subprocess.CREATE_NO_WINDOW)
         except OSError:
@@ -116,7 +108,7 @@ class VoiceActions:
             return
         self.listener=proc
         self.refresh_actions()
-        self.SetStatusText("Say a command after the tone." if command else "Speak after the tone. Escape cancels.")
+        self.SetStatusText("Say a command after the tone." if command else "Listening. Speak your question.")
         def receive():
             try:
                 output,_=proc.communicate(timeout=125)
@@ -133,9 +125,8 @@ class VoiceActions:
     def finish_dictation(self,proc,result):
         if not self or self.listener is not proc:return
         self.listener=None
-        import winsound
-        try:winsound.Beep(540,100)
-        except RuntimeError:pass
+        from sounds import play
+        play("end",self.config.ReadBool("sounds",True))
         self.question.SetFocus()
         self.last_recording=base64.b64decode(result["audio"]) if result.get("audio") else None
         text=result.get("text","").strip()
@@ -144,9 +135,10 @@ class VoiceActions:
         elif text:
             self.question.SetValue(text)
             self.question.SetInsertionPointEnd()
-            self.tell("Heard: "+text+". Press Enter to ask, or edit the question.")
+            self.tell("I heard: "+text+". Press Enter to ask, or edit the question.")
         else:
-            self.tell(result.get("error","No speech recognized."))
+            self.tell("Error: No clear speech was received. Check the microphone in Settings and try again.")
 
     def toggle_audio(self,event):
-        if not self.audio.GetValue(): self.voice.Speak("",3)
+        if not self.audio.GetValue(): self.announcer.stop()
+        elif self.config.Read("speechMode","voice")=="off":self.config.Write("speechMode","voice")

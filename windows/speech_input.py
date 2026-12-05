@@ -19,7 +19,8 @@ def record(device):
     chunks = []
     active = quiet = 0
     with sd.InputStream(device=device, channels=1, samplerate=rate, dtype="float32") as mic:
-        winsound.Beep(880, 120)
+        from sounds import play
+        play("start",len(sys.argv)<6 or sys.argv[5]=="1")
         mic.read(block * 2)
         for i in range(200):
             samples, overflow = mic.read(block)

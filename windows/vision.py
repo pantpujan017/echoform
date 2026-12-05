@@ -37,7 +37,7 @@ class Vision:
             self.url = f"http://127.0.0.1:{port}"
             self.process = subprocess.Popen([str(ROOT/"runtime/llama-server.exe"),"-m",str(model),"--mmproj",str(projector),"-c","4096","--parallel","1","--host","127.0.0.1","--port",str(port),"--api-key",self.key,"--reasoning","off"],creationflags=subprocess.CREATE_NO_WINDOW,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
-    def ask(self,image,question):
+    def ready(self):
         self.start()
         headers = {"Authorization":"Bearer "+self.key}
         for _ in range(180):
@@ -47,6 +47,9 @@ class Vision:
             except requests.ConnectionError: pass
             time.sleep(1)
         else: raise RuntimeError("Local model startup timed out.")
+    def ask(self,image,question):
+        self.ready()
+        headers={"Authorization":"Bearer "+self.key}
         content=[]
         if image is not None:
             buffer=io.BytesIO()
@@ -61,3 +64,4 @@ class Vision:
         with self.lock:
             self.closed = True
             if self.process and self.process.poll() is None: self.process.terminate()
+            self.session.close()

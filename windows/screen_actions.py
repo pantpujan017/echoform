@@ -49,9 +49,10 @@ class ScreenActions:
         self.tell("No matching control.")
 
     def delayed_capture(self,event):
-        self.tell("Switch to the target application. Capture in five seconds.")
-        self.Iconize(True)
-        wx.CallLater(5000,lambda: self.capture(None) if self else None)
+        self.waiting=time.monotonic()+self.config.ReadInt("delay",5)
+        self.last_tick=0
+        self.on_tick(None)
+        if self.config.ReadBool("hide",True):self.Iconize(True)
 
     def capture(self,event):
         self.cancel_listener()
@@ -66,7 +67,7 @@ class ScreenActions:
         self.controls.Clear()
         self.source.SetLabel("No window captured")
         try: self.snapshot = inspect_window(hwnd)
-        except Exception as e: self.tell("Capture unavailable. "+str(e)); return
+        except Exception: self.Restore();self.tell("Error: Cannot capture this window. Switch to another window and try again."); return
         self.tabs.ChangeSelection(0)
         self.question.Clear()
         self.target = hwnd
@@ -78,7 +79,11 @@ class ScreenActions:
         self.controls.Set([name+" · "+role for name,role,_ in items])
         if items: self.controls.SetSelection(0)
         self.Show(); self.Restore(); self.Raise()
-        self.tell(f"{title}. {len(items)} accessible controls. Choose a control or ask about the screen.")
+        from sounds import play
+        play("capture",self.config.ReadBool("sounds",True))
+        self.source.SetLabel(f"{title} | {len(items)} controls | just now")
+        self.source.SetName(self.source.GetLabel())
+        self.tell(f"Captured {title}. {len(items)} controls.")
         self.question.SetFocus()
 
     def location(self,rect):
@@ -112,7 +117,7 @@ class ScreenActions:
         layout.Add(close,0,wx.ALL,6)
         dialog.SetSizerAndFit(layout)
         close.SetFocus()
-        if self.audio.GetValue():self.voice.Speak(caption,3)
+        self.announcer.announce(caption)
         try:dialog.ShowModal()
         finally:dialog.Destroy()
 
@@ -148,5 +153,5 @@ class ScreenActions:
                 edge=wx.Frame(None,style=wx.FRAME_NO_TASKBAR|wx.STAY_ON_TOP|wx.BORDER_NONE)
                 edge.SetBackgroundColour("#ffab00");edge.SetSize(x,y,w,h);edge.ShowWithoutActivating();edges.append(edge)
             wx.CallLater(2200,lambda:[edge.Destroy() for edge in edges])
-            if self.audio.GetValue(): self.voice.Speak(name+" highlighted.",3)
+            self.announcer.announce(name+" highlighted.")
         wx.CallLater(250,outline)
