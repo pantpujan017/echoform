@@ -1,0 +1,33 @@
+﻿<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ 'Saved labels' if library else 'Label workspace' }} · Echoform</title>
+<link rel="stylesheet" href="/static/style.css"><script defer src="/static/companion.js"></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header><div class="bar"><a class="brand" href="/"><span class="mark" aria-hidden="true">≋</span>Echoform</a>
+<nav aria-label="Main"><a href="/" {% if not library %}aria-current="page"{% endif %}>Workspace</a><a href="/library" {% if library %}aria-current="page"{% endif %}>Saved labels</a></nav></div></header>
+<main id="main">
+{% if library %}
+<h1>Saved labels</h1><p class="intro">Review and edit the control labels saved in this browser.</p>
+<section class="panel"><h2>Your library</h2><div id="entries"></div></section>
+{% else %}
+<h1>Label workspace</h1><p class="intro">Turn an icon into a label your screen reader can speak.</p>
+<div class="layout"><section class="panel"><h2>Icon input</h2>
+<form id="recognize" action="/label" method="post" enctype="multipart/form-data">
+<label for="image">Icon image</label>
+<div class="upload"><div class="preview" aria-hidden="true"><span id="placeholder">↑</span><img id="preview" alt="" hidden></div>
+<input id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="formats" required>
+<small id="formats">PNG, JPEG or WebP · Up to 1024 × 1024 pixels</small></div>
+<div class="samples"><span>Try a sample</span><button type="button" data-sample="Search">Search</button><button type="button" data-sample="Cart">Cart</button></div>
+<div class="pair"><label>Screen ID<input name="screen_id" value="home" required></label>
+<label>Control ID<input name="control_id" value="toolbar-button" required></label></div>
+<button class="primary" type="submit">Suggest label <span aria-hidden="true">→</span></button>
+</form></section>
+<section class="result"><h2>Label review</h2>
+<div class="sound" aria-hidden="true">{% for height in [10,16,10,24,42,30,60,90,52,27,45,76,100,64,34,48,25,16,28,12,8] %}<i style="height:{{height}}%"></i>{% endfor %}</div>
+<div id="waiting"><h3>Awaiting an icon</h3><p>Choose an image or try a sample to see its suggested label here.</p></div>
+<form id="review" hidden><label for="caption">Label for this control</label><input id="caption" required maxlength="200"><p id="context"></p>
+<div class="actions"><button type="submit">Save label</button><button type="button" id="listen">Listen</button></div></form>
+</section></div>
+{% endif %}
+<p id="status" role="status" aria-live="polite"></p><p id="error" role="alert"></p>
+</main><footer>Echoform <span>Screen reader companion</span></footer></body></html>
