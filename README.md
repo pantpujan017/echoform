@@ -76,6 +76,7 @@ Conversation text is stored in SQLite under `%LOCALAPPDATA%\Echoform\chats.sqlit
 
 ## Other prototypes
 
+- [macOS companion](mac/README.md) ports the same capture, accessibility, local-model, and dictation workflow to macOS with Quartz, the Accessibility API, `say`, and whisper.cpp.
 - [Android companion](android/README.md) uses an accessibility service to describe the focused control. A debug APK has been built. TalkBack and on-device model performance still need a physical-device test.
 - [Python icon API](app.py) accepts an image, a screen ID, and a control ID. Run `python -m pip install -r requirements.txt`, then `python app.py`. Open `http://127.0.0.1:8765/label` or run `python example.py Cart` from a second terminal.
 

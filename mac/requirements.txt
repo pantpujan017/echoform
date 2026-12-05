@@ -1,0 +1,10 @@
+# Echoform macOS companion
+wxPython>=4.2,<5
+Pillow>=10,<13
+requests>=2,<3
+numpy
+sounddevice>=0.5
+pynput>=1.8
+pyobjc-framework-Cocoa>=10
+pyobjc-framework-Quartz>=10
+pyobjc-framework-ApplicationServices>=10
