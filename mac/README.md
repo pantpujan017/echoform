@@ -5,7 +5,7 @@ window, reads its controls through the macOS Accessibility API, and asks a local
 Gemma model about the screenshot. Speech runs locally with whisper.cpp, and
 guidance is spoken with the built-in `say` command.
 
-The Windows app in `windows/` remains the upstream client and now shares the automatic highlight behavior.
+The [Windows app](../README.md) in `windows/` remains the upstream client and now shares the automatic highlight behavior.
 
 ## Setup
 
