@@ -1,4 +1,4 @@
-﻿import wx
+import wx
 
 MODES=["Echoform voice","My screen reader","Off"]
 KEYS=["voice","reader","off"]
@@ -9,6 +9,7 @@ def first_run(f):
         if d.ShowModal()==wx.ID_OK:
             mode=KEYS[d.GetSelection()]
             f.config.Write("speechMode",mode);f.audio.SetValue(mode!="off")
+        else:f.config.Write("speechMode","voice")
 
 def settings(f):
     import sounddevice as sd

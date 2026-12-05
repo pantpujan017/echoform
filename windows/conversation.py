@@ -17,21 +17,76 @@ class ConversationActions:
         self.chat_list.SetSelection(self.chat_ids.index(self.chat))
 
     def render_chat(self):
-        text=self.chats.transcript(self.chat)
-        self.output.ChangeValue(text or __import__("workspace_view").GUIDE)
-        self.output.ShowPosition(self.output.GetLastPosition())
+        from theme import color
+        from workspace_view import GUIDE
+        caret=self.output.GetInsertionPoint()
+        follow=caret>=self.output.GetLastPosition()
+        self.output.Freeze()
+        try:
+            self.output.ChangeValue("")
+            turns=self.chats.turns(self.chat)
+            for speaker,body,source in turns:
+                tag={"windows":"from Windows","ai":"AI answer"}.get(source)
+                self.output.SetDefaultStyle(wx.TextAttr(color("text"),color("card"),self.output.Font.Bold()))
+                self.output.AppendText(speaker+(" - "+tag if tag else "")+"\n")
+                self.output.SetDefaultStyle(wx.TextAttr(color("text"),color("card"),self.output.Font))
+                self.output.AppendText(body+"\n\n")
+            if not turns:self.output.ChangeValue(GUIDE if not self.snapshot else "Ask a question about this window.")
+            point=self.output.GetLastPosition() if follow else min(caret,self.output.GetLastPosition())
+            self.output.SetInsertionPoint(point);self.output.ShowPosition(point)
+        finally:self.output.Thaw()
 
-    def toggle_sidebar(self,event):
+    def last_answer(self):
+        return next((body for speaker,body,_ in reversed(self.chats.turns(self.chat)) if speaker=="Echoform"),"")
+
+    def read_answer(self):
+        self.announcer.previous=None
+        self.tell(self.last_answer() or "No answer yet.")
+
+    def copy_answer(self):
+        answer=self.last_answer()
+        if answer and wx.TheClipboard.Open():
+            try:wx.TheClipboard.SetData(wx.TextDataObject(answer))
+            finally:wx.TheClipboard.Close()
+            self.tell("Answer copied.")
+
+    def focus_chats(self,event):
+        if self.GetSize().width<self.FromDIP(700):
+            with wx.Dialog(self,title="Chat history") as d:
+                s=wx.BoxSizer(wx.VERTICAL);rows=self.chats.list()
+                lb=wx.ListBox(d,choices=[title for _,title in rows],name="Chat history")
+                lb.SetSelection([i for i,_ in rows].index(self.chat));s.Add(lb,1,wx.EXPAND)
+                def act(action):
+                    i=lb.GetSelection()
+                    if i>=0:self.switch_chat(rows[i][0])
+                    d.EndModal(wx.ID_OK)
+                    if action=="New chat":self.new_chat(None)
+                    if action in ("Rename","Delete"):self.manage_chat(action.lower())
+                row=wx.WrapSizer()
+                for name in ("Open","New chat","Rename","Delete"):
+                    w=wx.Button(d,label=name);row.Add(w);w.Bind(wx.EVT_BUTTON,lambda e,n=name:act(n))
+                s.Add(row);d.SetSizerAndFit(s);d.ShowModal()
+            return
         self.side.Show(not self.side.IsShown())
+        self.config.WriteBool("sidebar",self.side.IsShown())
         self.side.GetParent().Layout()
         if self.side.IsShown():self.chat_list.SetFocus()
 
-    def focus_chats(self,event):
-        if not self.side.IsShown():self.toggle_sidebar(None)
-        self.chat_list.SetFocus()
+    def manage_chat(self,action):
+        if self.running:self.tell("Stop the answer before changing chats.");return
+        if action=="rename":
+            with wx.TextEntryDialog(self,"Enter a chat name.","Rename chat",dict(self.chats.list())[self.chat]) as d:
+                if d.ShowModal()==wx.ID_OK and d.Value.strip():self.chats.rename(self.chat,d.Value.strip());self.sync_chats()
+            return
+        message="Delete all saved chats?" if action=="all" else "Delete this chat?"
+        if wx.MessageBox(message,"Delete chats",wx.YES_NO|wx.NO_DEFAULT|wx.ICON_WARNING,self)!=wx.YES:return
+        self.chats.delete(self.chat_ids if action=="all" else [self.chat])
+        rows=self.chats.list()
+        self.chat=-1
+        self.switch_chat(rows[0][0] if rows else self.chats.create())
 
     def new_chat(self,event):
-        self.switch_chat(self.chats.create())
+        self.switch_chat(self.chats.create() if self.chats.turns(self.chat) else self.chat)
 
     def select_chat(self,event):
         self.switch_chat(self.chat_ids[self.chat_list.GetSelection()])
@@ -83,9 +138,9 @@ class ConversationActions:
                     self.controls.SetSelection(i)
                     self.tabs.SetSelection(1)
                     self.controls.SetFocus()
-                    reply=name+" selected. "+self.location(rect)+" Choose Preview highlight to see its position."
+                    reply=name+" selected. "+self.location(rect)+" See the outline on the Window page."
                     self.chats.add(self.chat,"You",q)
-                    self.chats.add(self.chat,"Echoform",reply)
+                    self.chats.add(self.chat,"Echoform",reply,"ai" if role=="visual estimate" else "windows")
                     self.sync_chats();self.render_chat()
                     self.question.Clear()
                     self.tell(reply)
@@ -133,7 +188,7 @@ class ConversationActions:
                     data=json.loads(answer[answer.index("{"):answer.rindex("}")+1])
                     summary=str(data["summary"])
                     if not current:
-                        self.chats.add(origin,"Echoform",summary)
+                        self.chats.add(origin,"Echoform",summary,"ai")
                         if self.chat==origin:self.render_chat()
                         return
                     l,t,r,b=self.snapshot[1]
@@ -143,13 +198,14 @@ class ConversationActions:
                         rect=(int(l+x*(r-l)/1000),int(t+y*(b-t)/1000),int(l+z*(r-l)/1000),int(t+w*(b-t)/1000))
                         name=str(target["name"])[:120]
                         self.snapshot[2].append((name,"visual estimate",rect))
-                        self.controls.Append(name+" ? visual estimate")
+                        self.controls.Append(name+" \u00b7 AI estimate")
                     if self.controls.GetCount() and self.controls.GetSelection()<0:self.controls.SetSelection(0)
                     answer=summary
                 except (ValueError,TypeError,KeyError):
                     if not answer.startswith("Error:"):answer="Could not reliably locate visual controls. Try asking a specific question."
-            self.chats.add(origin,"Echoform",answer)
+            notice=self.ai_note() if not answer.startswith("Error:") else ""
+            self.chats.add(origin,"Echoform",answer+notice,"ai")
             if self.chat==origin:
                 self.render_chat()
-                if current:self.tell(answer)
+                if current:self.tell(answer+notice)
         threading.Thread(target=work,daemon=True).start()

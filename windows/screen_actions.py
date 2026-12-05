@@ -27,7 +27,7 @@ class ScreenActions:
         if 0<=i<len(self.snapshot[2]):
             l,t,r,b=self.snapshot[1]
             x,y,z,h=self.snapshot[2][i][2]
-            ImageDraw.Draw(image).rectangle(((x-l)*image.width/(r-l),(y-t)*image.height/(b-t),(z-l)*image.width/(r-l),(h-t)*image.height/(b-t)),outline=__import__("theme").color("highlight").GetAsString(wx.C2S_HTML_SYNTAX),width=self.FromDIP(3))
+            ImageDraw.Draw(image).rectangle(((x-l)*image.width/(r-l),(y-t)*image.height/(b-t),(z-l)*image.width/(r-l),(h-t)*image.height/(b-t)),outline=__import__("theme").color("highlight").GetAsString(wx.C2S_HTML_SYNTAX),width=max(1,self.FromDIP(3)))
         w,h=self.tabs.GetClientSize()
         w=w//2 if self.GetClientSize().width>=self.FromDIP(700) else w
 
@@ -65,7 +65,7 @@ class ScreenActions:
         self.snapshot = None
         self.update_preview()
         self.controls.Clear()
-        self.source.SetLabel("No window captured")
+        self.source.SetLabel("No window captured. Press Ctrl+Alt+F8 in any app.")
         try: self.snapshot = inspect_window(hwnd)
         except Exception: self.Restore();self.tell("Error: Cannot capture this window. Switch to another window and try again."); return
         self.tabs.ChangeSelection(0)

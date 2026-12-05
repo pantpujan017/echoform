@@ -1,4 +1,4 @@
-﻿import wx
+import wx
 from theme import color
 
 GUIDE = """Capture a window to get started.
@@ -11,7 +11,7 @@ Everything runs on this PC. Detected text boxes and password fields are blacked 
 
 def button(parent,label,fn):
     w=wx.Button(parent,label=label)
-    w.SetMinSize((-1,parent.FromDIP(36)))
+    w.SetMinSize((-1,parent.FromDIP(40)))
     w.Bind(wx.EVT_BUTTON,fn)
     return w
 
@@ -71,7 +71,7 @@ def window_page(f):
     f.controls.Bind(wx.EVT_LISTBOX,lambda e:f.refresh_actions())
     f.thumbnail=add(halves,wx.StaticBitmap(w),1);f.thumbnail.SetName("Captured window preview")
     s.Add(halves,1,wx.EXPAND)
-    f.position=add(s,wx.StaticText(w,label="Capture a window to find its controls."))
+    f.position=add(s,wx.TextCtrl(w,style=wx.TE_READONLY,name="Captured window preview description"))
     f.image_note=add(s,wx.StaticText(w,label="Black boxes hide detected text and password fields from the AI."))
     f.live_button=add(s,button(w,"Show on screen",f.highlight))
     def menu(e):
