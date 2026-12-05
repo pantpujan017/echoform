@@ -18,7 +18,7 @@ class ConversationActions:
 
     def render_chat(self):
         text=self.chats.transcript(self.chat)
-        self.output.ChangeValue(text or "Start a conversation or capture a window.")
+        self.output.ChangeValue(text or __import__("workspace_view").GUIDE)
         self.output.ShowPosition(self.output.GetLastPosition())
 
     def toggle_sidebar(self,event):

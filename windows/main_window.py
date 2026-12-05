@@ -47,47 +47,38 @@ class Panel(ConversationActions, ScreenActions, VoiceActions, wx.Frame):
         self.Bind(wx.EVT_CLOSE,self.close)
 
     def open_page(self,index):
-        self.tabs.SetSelection(index)
-        if index==1 and self.controls.GetCount():
-            self.controls.SetFocus()
-        elif index==0 and self.snapshot:
-            self.question.SetFocus()
-        else:
-            self.tabs.SetFocus()
+        self.tabs.SetSelection(min(index,1))
+        (self.question if index==0 else self.position if index==2 else self.controls).SetFocus()
+
+    def find_control(self):
+        self.open_page(1);self.find.SetFocus()
 
     def refresh_actions(self):
-        captured=self.snapshot is not None
-        listening=self.listener is not None
-        self.mic_button.SetLabel("Cancel &dictation" if listening else "&Dictate")
-        self.command_button.Enable(not self.running)
-        self.language_choice.Enable(not listening)
-        self.model_choice.Enable(not listening)
-        self.change_button.Enable(captured and self.previous_image is not None and not listening and not self.running)
-        self.error_button.Enable(captured and not listening and not self.running)
-        self.find.Enable(captured)
+        captured=bool(self.snapshot)
+        busy=self.running or bool(self.listener)
+        for w in (self.scan_button,self.error_button,self.find_button,self.change_button):
+            w.Show(captured and (w!=self.change_button or self.previous_image is not None))
+            w.Enable(not busy)
+        self.mic_button.SetLabel("Stop listening" if self.listener else "Ask by voice")
         self.mic_button.Enable(not self.running)
-        self.replay.Enable(not listening)
-        self.scan_button.Enable(captured and not self.running and not listening)
-        self.ask_button.Enable(not self.running and not listening)
-        self.question.Enable(True)
-        index=self.controls.GetSelection()
-        selected=captured and 0<=index<len(self.snapshot[2])
-        self.preview_button.Enable(selected)
-        self.live_button.Enable(selected)
-        if selected:
-            self.position.SetLabel(self.location(self.snapshot[2][index][2]))
-        else:
-            self.position.SetLabel("No controls found." if captured else "Capture a window to list its controls.")
-        count=self.controls.GetCount()
-        self.tabs.SetPageText(1,f"Controls ({count})" if captured else "Controls")
-        self.SetStatusText("Dictating locally..." if listening else "Analyzing locally..." if self.running else "Window captured" if captured else "Ready to capture")
+        self.ask_button.SetLabel("Stop" if self.running else "&Ask")
+        self.ask_button.Enable(not self.listener)
+        i=self.controls.GetSelection()
+        selected=captured and 0<=i<len(self.snapshot[2])
+        self.position.SetLabel(self.snapshot[2][i][0]+". "+self.location(self.snapshot[2][i][2]) if selected else "Choose a control to see its position.")
+        self.live_button.Enable(bool(selected))
+        self.update_preview()
+        for w in (self.copy_button,self.replay):w.Show(bool(self.chats.transcript(self.chat)))
+        self.output.GetParent().Layout()
 
     def tell(self,text):
         self.refresh_actions()
         self.last_guidance=text
-        if self.chats.transcript(self.chat):self.SetStatusText(text.splitlines()[0][:160] if text else "")
-        else:self.output.SetValue(text)
-        if self.audio.GetValue(): self.voice.Speak(text,3)
+        self.status.SetLabel(text)
+        if self.audio.GetValue():self.voice.Speak(text,3)
+
+    def SetStatusText(self,text):
+        self.status.SetLabel(text)
 
     def close(self,event):
         self.stop_playback()

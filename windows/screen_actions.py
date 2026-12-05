@@ -20,13 +20,20 @@ class ScreenActions:
         if not self:return
         if not self.snapshot:
             self.thumbnail.SetBitmap(wx.NullBitmap)
-            self.image_note.SetLabel("Capture a window to preview it here.")
+
             return
         image=self.snapshot[3].copy()
+        i=self.controls.GetSelection()
+        if 0<=i<len(self.snapshot[2]):
+            l,t,r,b=self.snapshot[1]
+            x,y,z,h=self.snapshot[2][i][2]
+            ImageDraw.Draw(image).rectangle(((x-l)*image.width/(r-l),(y-t)*image.height/(b-t),(z-l)*image.width/(r-l),(h-t)*image.height/(b-t)),outline=__import__("theme").color("highlight").GetAsString(wx.C2S_HTML_SYNTAX),width=self.FromDIP(3))
         w,h=self.tabs.GetClientSize()
+        w=w//2 if self.GetClientSize().width>=self.FromDIP(700) else w
+
         image.thumbnail((max(120,w-64),max(80,h-130)))
         self.thumbnail.SetBitmap(wx.Bitmap.FromBuffer(image.width,image.height,image.tobytes()))
-        self.image_note.SetLabel(self.snapshot[0])
+
         self.thumbnail.GetParent().Layout()
 
     def find_next(self,event):
